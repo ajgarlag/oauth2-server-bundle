@@ -13,7 +13,8 @@ use League\Bundle\OAuth2ServerBundle\Manager\DeviceCodeManagerInterface;
 use League\Bundle\OAuth2ServerBundle\Manager\RefreshTokenManagerInterface;
 use League\Bundle\OAuth2ServerBundle\Manager\ScopeManagerInterface;
 use League\Bundle\OAuth2ServerBundle\Model\AuthorizationCode;
-use League\Bundle\OAuth2ServerBundle\OAuth2Events;
+use League\Bundle\OAuth2ServerBundle\Tests\Fixtures\EventListener\ConfigurableAccessTokenExtraClaimsResolveListener;
+use League\Bundle\OAuth2ServerBundle\Tests\Fixtures\EventListener\ConfigurableAuthorizationRequestResolveListener;
 use League\Bundle\OAuth2ServerBundle\Tests\Fixtures\FixtureFactory;
 use League\Bundle\OAuth2ServerBundle\Tests\TestHelper;
 use Symfony\Component\HttpFoundation\Response;
@@ -45,8 +46,8 @@ final class AuthorizationEndpointTest extends AbstractAcceptanceTestCase
     {
         $this->client
             ->getContainer()
-            ->get('event_dispatcher')
-            ->addListener(OAuth2Events::AUTHORIZATION_REQUEST_RESOLVE, static function (AuthorizationRequestResolveEvent $event): void {
+            ->get(ConfigurableAuthorizationRequestResolveListener::class)
+            ->addListener(static function (AuthorizationRequestResolveEvent $event): void {
                 $event->resolveAuthorization(AuthorizationRequestResolveEvent::AUTHORIZATION_APPROVED);
             });
 
@@ -91,8 +92,8 @@ final class AuthorizationEndpointTest extends AbstractAcceptanceTestCase
 
         $this->client
             ->getContainer()
-            ->get('event_dispatcher')
-            ->addListener(OAuth2Events::AUTHORIZATION_REQUEST_RESOLVE, function (AuthorizationRequestResolveEvent $event) use ($state, $codeChallenge, $codeChallengeMethod): void {
+            ->get(ConfigurableAuthorizationRequestResolveListener::class)
+            ->addListener(function (AuthorizationRequestResolveEvent $event) use ($state, $codeChallenge, $codeChallengeMethod): void {
                 $this->assertSame($state, $event->getState());
                 $this->assertSame($codeChallenge, $event->getCodeChallenge());
                 $this->assertSame($codeChallengeMethod, $event->getCodeChallengeMethod());
@@ -160,8 +161,8 @@ final class AuthorizationEndpointTest extends AbstractAcceptanceTestCase
 
         $this->client
             ->getContainer()
-            ->get('event_dispatcher')
-            ->addListener(OAuth2Events::AUTHORIZATION_REQUEST_RESOLVE, function (AuthorizationRequestResolveEvent $event) use ($state, $codeChallenge, $codeChallengeMethod): void {
+            ->get(ConfigurableAuthorizationRequestResolveListener::class)
+            ->addListener(function (AuthorizationRequestResolveEvent $event) use ($state, $codeChallenge, $codeChallengeMethod): void {
                 $this->assertSame($state, $event->getState());
                 $this->assertSame($codeChallenge, $event->getCodeChallenge());
                 $this->assertSame($codeChallengeMethod, $event->getCodeChallengeMethod());
@@ -218,8 +219,8 @@ final class AuthorizationEndpointTest extends AbstractAcceptanceTestCase
     {
         $this->client
             ->getContainer()
-            ->get('event_dispatcher')
-            ->addListener(OAuth2Events::AUTHORIZATION_REQUEST_RESOLVE, function (AuthorizationRequestResolveEvent $event): void {
+            ->get(ConfigurableAuthorizationRequestResolveListener::class)
+            ->addListener(function (AuthorizationRequestResolveEvent $event): void {
                 $this->fail('This event should not have been dispatched.');
             });
 
@@ -258,8 +259,8 @@ final class AuthorizationEndpointTest extends AbstractAcceptanceTestCase
 
         $this->client
             ->getContainer()
-            ->get('event_dispatcher')
-            ->addListener(OAuth2Events::AUTHORIZATION_REQUEST_RESOLVE, function (AuthorizationRequestResolveEvent $event): void {
+            ->get(ConfigurableAuthorizationRequestResolveListener::class)
+            ->addListener(function (AuthorizationRequestResolveEvent $event): void {
                 $this->fail('This event should not have been dispatched.');
             });
 
@@ -300,8 +301,8 @@ final class AuthorizationEndpointTest extends AbstractAcceptanceTestCase
 
         $this->client
             ->getContainer()
-            ->get('event_dispatcher')
-            ->addListener(OAuth2Events::AUTHORIZATION_REQUEST_RESOLVE, function (AuthorizationRequestResolveEvent $event) use ($state, $codeChallenge, $codeChallengeMethod): void {
+            ->get(ConfigurableAuthorizationRequestResolveListener::class)
+            ->addListener(function (AuthorizationRequestResolveEvent $event) use ($state, $codeChallenge, $codeChallengeMethod): void {
                 $this->assertSame($state, $event->getState());
                 $this->assertSame($codeChallenge, $event->getCodeChallenge());
                 $this->assertSame($codeChallengeMethod, $event->getCodeChallengeMethod());
@@ -358,8 +359,8 @@ final class AuthorizationEndpointTest extends AbstractAcceptanceTestCase
     {
         $this->client
             ->getContainer()
-            ->get('event_dispatcher')
-            ->addListener(OAuth2Events::AUTHORIZATION_REQUEST_RESOLVE, static function (AuthorizationRequestResolveEvent $event): void {
+            ->get(ConfigurableAuthorizationRequestResolveListener::class)
+            ->addListener(static function (AuthorizationRequestResolveEvent $event): void {
                 $event->resolveAuthorization(AuthorizationRequestResolveEvent::AUTHORIZATION_APPROVED);
             });
 
@@ -392,15 +393,19 @@ final class AuthorizationEndpointTest extends AbstractAcceptanceTestCase
 
     public function testSuccessfulTokenWithExtraClaimsRequest(): void
     {
-        $eventDispatcher = $this->client
+        $this->client
             ->getContainer()
-            ->get('event_dispatcher');
-        $eventDispatcher->addListener(OAuth2Events::AUTHORIZATION_REQUEST_RESOLVE, static function (AuthorizationRequestResolveEvent $event): void {
-            $event->resolveAuthorization(AuthorizationRequestResolveEvent::AUTHORIZATION_APPROVED);
-        });
-        $eventDispatcher->addListener(OAuth2Events::ACCESS_TOKEN_EXTRA_CLAIMS_RESOLVE, static function (AccessTokenExtraClaimsResolveEvent $event): void {
-            $event->setExtraClaims(['foo' => 'bar', 'baz' => ['qux', 'quux']]);
-        });
+            ->get(ConfigurableAuthorizationRequestResolveListener::class)
+            ->addListener(static function (AuthorizationRequestResolveEvent $event): void {
+                $event->resolveAuthorization(AuthorizationRequestResolveEvent::AUTHORIZATION_APPROVED);
+            });
+
+        $this->client
+            ->getContainer()
+            ->get(ConfigurableAccessTokenExtraClaimsResolveListener::class)
+            ->addListener(static function (AccessTokenExtraClaimsResolveEvent $event): void {
+                $event->setExtraClaims(['foo' => 'bar', 'baz' => ['qux', 'quux']]);
+            });
 
         $this->loginUser();
 
@@ -432,8 +437,8 @@ final class AuthorizationEndpointTest extends AbstractAcceptanceTestCase
     {
         $this->client
             ->getContainer()
-            ->get('event_dispatcher')
-            ->addListener(OAuth2Events::AUTHORIZATION_REQUEST_RESOLVE, static function (AuthorizationRequestResolveEvent $event): void {
+            ->get(ConfigurableAuthorizationRequestResolveListener::class)
+            ->addListener(static function (AuthorizationRequestResolveEvent $event): void {
                 $event->setResponse(new Response(null, 302, [
                     'Location' => '/authorize/consent',
                 ]));
@@ -462,17 +467,15 @@ final class AuthorizationEndpointTest extends AbstractAcceptanceTestCase
 
     public function testAuthorizationRequestEventIsStoppedAfterSettingAResponse(): void
     {
-        $eventDispatcher = $this->client
-            ->getContainer()
-            ->get('event_dispatcher');
-        $eventDispatcher->addListener(OAuth2Events::AUTHORIZATION_REQUEST_RESOLVE, static function (AuthorizationRequestResolveEvent $event): void {
-            $event->resolveAuthorization(AuthorizationRequestResolveEvent::AUTHORIZATION_APPROVED);
-        }, 100);
-        $eventDispatcher->addListener(OAuth2Events::AUTHORIZATION_REQUEST_RESOLVE, static function (AuthorizationRequestResolveEvent $event): void {
-            $event->setResponse(new Response(null, 302, [
-                'Location' => '/authorize/consent',
-            ]));
-        }, 200);
+        $this->client->getContainer()->get(ConfigurableAuthorizationRequestResolveListener::class)
+            ->addListener(static function (AuthorizationRequestResolveEvent $event): void {
+                $event->resolveAuthorization(AuthorizationRequestResolveEvent::AUTHORIZATION_APPROVED);
+            }, 100)
+            ->addListener(static function (AuthorizationRequestResolveEvent $event): void {
+                $event->setResponse(new Response(null, 302, [
+                    'Location' => '/authorize/consent',
+                ]));
+            }, 200);
 
         $this->loginUser();
 
@@ -495,19 +498,19 @@ final class AuthorizationEndpointTest extends AbstractAcceptanceTestCase
 
     public function testAuthorizationRequestEventIsStoppedAfterResolution(): void
     {
-        $eventDispatcher = $this->client
+        $this->client
             ->getContainer()
-            ->get('event_dispatcher');
-        $eventDispatcher->addListener(OAuth2Events::AUTHORIZATION_REQUEST_RESOLVE, static function (AuthorizationRequestResolveEvent $event): void {
-            $event->resolveAuthorization(AuthorizationRequestResolveEvent::AUTHORIZATION_APPROVED);
-        }, 200);
-        $eventDispatcher->addListener(OAuth2Events::AUTHORIZATION_REQUEST_RESOLVE, static function (AuthorizationRequestResolveEvent $event): void {
-            $event->setResponse(
-                new Response(null, 302, [
-                    'Location' => '/authorize/consent',
-                ])
-            );
-        }, 100);
+            ->get(ConfigurableAuthorizationRequestResolveListener::class)
+            ->addListener(static function (AuthorizationRequestResolveEvent $event): void {
+                $event->resolveAuthorization(AuthorizationRequestResolveEvent::AUTHORIZATION_APPROVED);
+            }, 200)
+            ->addListener(static function (AuthorizationRequestResolveEvent $event): void {
+                $event->setResponse(
+                    new Response(null, 302, [
+                        'Location' => '/authorize/consent',
+                    ])
+                );
+            }, 100);
 
         $this->loginUser();
 
@@ -538,8 +541,8 @@ final class AuthorizationEndpointTest extends AbstractAcceptanceTestCase
     {
         $this->client
             ->getContainer()
-            ->get('event_dispatcher')
-            ->addListener(OAuth2Events::AUTHORIZATION_REQUEST_RESOLVE, static function (AuthorizationRequestResolveEvent $event): void {
+            ->get(ConfigurableAuthorizationRequestResolveListener::class)
+            ->addListener(static function (AuthorizationRequestResolveEvent $event): void {
                 $event->resolveAuthorization(AuthorizationRequestResolveEvent::AUTHORIZATION_APPROVED);
             });
 

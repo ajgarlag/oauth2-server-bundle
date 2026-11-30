@@ -12,7 +12,11 @@ use League\Bundle\OAuth2ServerBundle\Manager\ClientManagerInterface;
 use League\Bundle\OAuth2ServerBundle\Manager\DeviceCodeManagerInterface;
 use League\Bundle\OAuth2ServerBundle\Manager\RefreshTokenManagerInterface;
 use League\Bundle\OAuth2ServerBundle\Manager\ScopeManagerInterface;
-use League\Bundle\OAuth2ServerBundle\OAuth2Events;
+use League\Bundle\OAuth2ServerBundle\Tests\Fixtures\EventListener\ConfigurableAccessTokenIssuedListener;
+use League\Bundle\OAuth2ServerBundle\Tests\Fixtures\EventListener\ConfigurableClientAuthenticationFailedListener;
+use League\Bundle\OAuth2ServerBundle\Tests\Fixtures\EventListener\ConfigurableRefreshTokenIssuedListener;
+use League\Bundle\OAuth2ServerBundle\Tests\Fixtures\EventListener\ConfigurableTokenRequestResolveListener;
+use League\Bundle\OAuth2ServerBundle\Tests\Fixtures\EventListener\ConfigurableUserResolveListener;
 use League\Bundle\OAuth2ServerBundle\Tests\Fixtures\FixtureFactory;
 use League\Bundle\OAuth2ServerBundle\Tests\TestHelper;
 use League\OAuth2\Server\RequestAccessTokenEvent;
@@ -37,19 +41,19 @@ final class TokenEndpointTest extends AbstractAcceptanceTestCase
 
     public function testSuccessfulClientCredentialsRequest(): void
     {
-        $eventDispatcher = $this->client->getContainer()->get('event_dispatcher');
-
-        $eventDispatcher->addListener(OAuth2Events::TOKEN_REQUEST_RESOLVE, static function (TokenRequestResolveEvent $event): void {
-            $event->getResponse()->headers->set('foo', 'bar');
-        });
+        $this->client->getContainer()->get(ConfigurableTokenRequestResolveListener::class)
+            ->addListener(static function (TokenRequestResolveEvent $event): void {
+                $event->getResponse()->headers->set('foo', 'bar');
+            });
 
         $wasRequestAccessTokenEventDispatched = false;
         $accessToken = null;
 
-        $eventDispatcher->addListener(RequestEvent::ACCESS_TOKEN_ISSUED, static function (RequestAccessTokenEvent $event) use (&$wasRequestAccessTokenEventDispatched, &$accessToken): void {
-            $wasRequestAccessTokenEventDispatched = true;
-            $accessToken = $event->getAccessToken();
-        });
+        $this->client->getContainer()->get(ConfigurableAccessTokenIssuedListener::class)
+            ->addListener(static function (RequestAccessTokenEvent $event) use (&$wasRequestAccessTokenEventDispatched, &$accessToken): void {
+                $wasRequestAccessTokenEventDispatched = true;
+                $accessToken = $event->getAccessToken();
+            });
 
         $this->client->request('POST', '/token', [
             'client_id' => 'foo',
@@ -79,30 +83,32 @@ final class TokenEndpointTest extends AbstractAcceptanceTestCase
 
     public function testSuccessfulPasswordRequest(): void
     {
-        $eventDispatcher = $this->client->getContainer()->get('event_dispatcher');
+        $this->client->getContainer()->get(ConfigurableUserResolveListener::class)
+            ->addListener(static function (UserResolveEvent $event): void {
+                $event->setUser(FixtureFactory::createUser());
+            });
 
-        $eventDispatcher->addListener(OAuth2Events::USER_RESOLVE, static function (UserResolveEvent $event): void {
-            $event->setUser(FixtureFactory::createUser());
-        });
-
-        $eventDispatcher->addListener(OAuth2Events::TOKEN_REQUEST_RESOLVE, static function (TokenRequestResolveEvent $event): void {
-            $event->getResponse()->headers->set('foo', 'bar');
-        });
+        $this->client->getContainer()->get(ConfigurableTokenRequestResolveListener::class)
+            ->addListener(static function (TokenRequestResolveEvent $event): void {
+                $event->getResponse()->headers->set('foo', 'bar');
+            });
 
         $wasRequestAccessTokenEventDispatched = false;
         $wasRequestRefreshTokenEventDispatched = false;
         $accessToken = null;
         $refreshToken = null;
 
-        $eventDispatcher->addListener(RequestEvent::ACCESS_TOKEN_ISSUED, static function (RequestAccessTokenEvent $event) use (&$wasRequestAccessTokenEventDispatched, &$accessToken): void {
-            $wasRequestAccessTokenEventDispatched = true;
-            $accessToken = $event->getAccessToken();
-        });
+        $this->client->getContainer()->get(ConfigurableAccessTokenIssuedListener::class)
+            ->addListener(static function (RequestAccessTokenEvent $event) use (&$wasRequestAccessTokenEventDispatched, &$accessToken): void {
+                $wasRequestAccessTokenEventDispatched = true;
+                $accessToken = $event->getAccessToken();
+            });
 
-        $eventDispatcher->addListener(RequestEvent::REFRESH_TOKEN_ISSUED, static function (RequestRefreshTokenEvent $event) use (&$wasRequestRefreshTokenEventDispatched, &$refreshToken): void {
-            $wasRequestRefreshTokenEventDispatched = true;
-            $refreshToken = $event->getRefreshToken();
-        });
+        $this->client->getContainer()->get(ConfigurableRefreshTokenIssuedListener::class)
+            ->addListener(static function (RequestRefreshTokenEvent $event) use (&$wasRequestRefreshTokenEventDispatched, &$refreshToken): void {
+                $wasRequestRefreshTokenEventDispatched = true;
+                $refreshToken = $event->getRefreshToken();
+            });
 
         $this->client->request('POST', '/token', [
             'client_id' => 'foo',
@@ -141,35 +147,37 @@ final class TokenEndpointTest extends AbstractAcceptanceTestCase
             ->get(RefreshTokenManagerInterface::class)
             ->find(FixtureFactory::FIXTURE_REFRESH_TOKEN);
 
-        $eventDispatcher = $this->client->getContainer()->get('event_dispatcher');
+        $this->client->getContainer()->get(ConfigurableTokenRequestResolveListener::class)
+            ->addListener(static function (TokenRequestResolveEvent $event): void {
+                $event->getResponse()->headers->set('foo', 'bar');
+            });
 
-        $eventDispatcher->addListener(OAuth2Events::TOKEN_REQUEST_RESOLVE, static function (TokenRequestResolveEvent $event): void {
-            $event->getResponse()->headers->set('foo', 'bar');
-        });
-
-        $eventDispatcher->addListener(OAuth2Events::TOKEN_REQUEST_RESOLVE, static function (TokenRequestResolveEvent $event): void {
-            if ('bar' === $event->getResponse()->headers->get('foo')) {
-                $newResponse = clone $event->getResponse();
-                $newResponse->headers->remove('foo');
-                $newResponse->headers->set('baz', 'qux');
-                $event->setResponse($newResponse);
-            }
-        }, -1);
+        $this->client->getContainer()->get(ConfigurableTokenRequestResolveListener::class)
+            ->addListener(static function (TokenRequestResolveEvent $event): void {
+                if ('bar' === $event->getResponse()->headers->get('foo')) {
+                    $newResponse = clone $event->getResponse();
+                    $newResponse->headers->remove('foo');
+                    $newResponse->headers->set('baz', 'qux');
+                    $event->setResponse($newResponse);
+                }
+            }, -100);
 
         $wasRequestAccessTokenEventDispatched = false;
         $wasRequestRefreshTokenEventDispatched = false;
         $accessToken = null;
         $refreshTokenEntity = null;
 
-        $eventDispatcher->addListener(RequestEvent::ACCESS_TOKEN_ISSUED, static function (RequestAccessTokenEvent $event) use (&$wasRequestAccessTokenEventDispatched, &$accessToken): void {
-            $wasRequestAccessTokenEventDispatched = true;
-            $accessToken = $event->getAccessToken();
-        });
+        $this->client->getContainer()->get(ConfigurableAccessTokenIssuedListener::class)
+            ->addListener(static function (RequestAccessTokenEvent $event) use (&$wasRequestAccessTokenEventDispatched, &$accessToken): void {
+                $wasRequestAccessTokenEventDispatched = true;
+                $accessToken = $event->getAccessToken();
+            });
 
-        $eventDispatcher->addListener(RequestEvent::REFRESH_TOKEN_ISSUED, static function (RequestRefreshTokenEvent $event) use (&$wasRequestRefreshTokenEventDispatched, &$refreshTokenEntity): void {
-            $wasRequestRefreshTokenEventDispatched = true;
-            $refreshTokenEntity = $event->getRefreshToken();
-        });
+        $this->client->getContainer()->get(ConfigurableRefreshTokenIssuedListener::class)
+            ->addListener(static function (RequestRefreshTokenEvent $event) use (&$wasRequestRefreshTokenEventDispatched, &$refreshTokenEntity): void {
+                $wasRequestRefreshTokenEventDispatched = true;
+                $refreshTokenEntity = $event->getRefreshToken();
+            });
 
         $this->client->request('POST', '/token', [
             'client_id' => 'foo',
@@ -217,8 +225,8 @@ final class TokenEndpointTest extends AbstractAcceptanceTestCase
 
         $this->client
             ->getContainer()
-            ->get('event_dispatcher')
-            ->addListener(OAuth2Events::TOKEN_REQUEST_RESOLVE, static function (TokenRequestResolveEvent $event): void {
+            ->get(ConfigurableTokenRequestResolveListener::class)
+            ->addListener(static function (TokenRequestResolveEvent $event): void {
                 $event->getResponse()->headers->set('foo', 'bar');
             });
 
@@ -243,26 +251,27 @@ final class TokenEndpointTest extends AbstractAcceptanceTestCase
             ->get(AuthorizationCodeManagerInterface::class)
             ->find(FixtureFactory::FIXTURE_AUTH_CODE_PUBLIC_CLIENT);
 
-        $eventDispatcher = $this->client->getContainer()->get('event_dispatcher');
-
-        $eventDispatcher->addListener(OAuth2Events::TOKEN_REQUEST_RESOLVE, static function (TokenRequestResolveEvent $event): void {
-            $event->getResponse()->headers->set('foo', 'bar');
-        });
+        $this->client->getContainer()->get(ConfigurableTokenRequestResolveListener::class)
+            ->addListener(static function (TokenRequestResolveEvent $event): void {
+                $event->getResponse()->headers->set('foo', 'bar');
+            });
 
         $wasRequestAccessTokenEventDispatched = false;
         $wasRequestRefreshTokenEventDispatched = false;
         $accessToken = null;
         $refreshToken = null;
 
-        $eventDispatcher->addListener(RequestEvent::ACCESS_TOKEN_ISSUED, static function (RequestAccessTokenEvent $event) use (&$wasRequestAccessTokenEventDispatched, &$accessToken): void {
-            $wasRequestAccessTokenEventDispatched = true;
-            $accessToken = $event->getAccessToken();
-        });
+        $this->client->getContainer()->get(ConfigurableAccessTokenIssuedListener::class)
+            ->addListener(static function (RequestAccessTokenEvent $event) use (&$wasRequestAccessTokenEventDispatched, &$accessToken): void {
+                $wasRequestAccessTokenEventDispatched = true;
+                $accessToken = $event->getAccessToken();
+            });
 
-        $eventDispatcher->addListener(RequestEvent::REFRESH_TOKEN_ISSUED, static function (RequestRefreshTokenEvent $event) use (&$wasRequestRefreshTokenEventDispatched, &$refreshToken): void {
-            $wasRequestRefreshTokenEventDispatched = true;
-            $refreshToken = $event->getRefreshToken();
-        });
+        $this->client->getContainer()->get(ConfigurableRefreshTokenIssuedListener::class)
+            ->addListener(static function (RequestRefreshTokenEvent $event) use (&$wasRequestRefreshTokenEventDispatched, &$refreshToken): void {
+                $wasRequestRefreshTokenEventDispatched = true;
+                $refreshToken = $event->getRefreshToken();
+            });
 
         $this->client->request('POST', '/token', [
             'client_id' => FixtureFactory::FIXTURE_PUBLIC_CLIENT,
@@ -311,17 +320,17 @@ final class TokenEndpointTest extends AbstractAcceptanceTestCase
 
     public function testFailedClientCredentialsTokenRequest(): void
     {
-        $eventDispatcher = $this->client->getContainer()->get('event_dispatcher');
-
-        $eventDispatcher->addListener(OAuth2Events::TOKEN_REQUEST_RESOLVE, static function (TokenRequestResolveEvent $event): void {
-            $event->getResponse()->headers->set('foo', 'bar');
-        });
+        $this->client->getContainer()->get(ConfigurableTokenRequestResolveListener::class)
+            ->addListener(static function (TokenRequestResolveEvent $event): void {
+                $event->getResponse()->headers->set('foo', 'bar');
+            });
 
         $wasClientAuthenticationEventDispatched = false;
 
-        $eventDispatcher->addListener(RequestEvent::CLIENT_AUTHENTICATION_FAILED, static function (RequestEvent $event) use (&$wasClientAuthenticationEventDispatched): void {
-            $wasClientAuthenticationEventDispatched = true;
-        });
+        $this->client->getContainer()->get(ConfigurableClientAuthenticationFailedListener::class)
+            ->addListener(static function (RequestEvent $event) use (&$wasClientAuthenticationEventDispatched): void {
+                $wasClientAuthenticationEventDispatched = true;
+            });
 
         $this->client->request('POST', '/token', [
             'client_id' => 'foo',
@@ -350,26 +359,27 @@ final class TokenEndpointTest extends AbstractAcceptanceTestCase
             ->get(DeviceCodeManagerInterface::class)
             ->find(FixtureFactory::FIXTURE_DEVICE_CODE_APPROVED);
 
-        $eventDispatcher = $this->client->getContainer()->get('event_dispatcher');
-
-        $eventDispatcher->addListener(OAuth2Events::TOKEN_REQUEST_RESOLVE, static function (TokenRequestResolveEvent $event): void {
-            $event->getResponse()->headers->set('foo', 'bar');
-        });
+        $this->client->getContainer()->get(ConfigurableTokenRequestResolveListener::class)
+            ->addListener(static function (TokenRequestResolveEvent $event): void {
+                $event->getResponse()->headers->set('foo', 'bar');
+            });
 
         $wasRequestAccessTokenEventDispatched = false;
         $wasRequestRefreshTokenEventDispatched = false;
         $accessToken = null;
         $refreshToken = null;
 
-        $eventDispatcher->addListener(RequestEvent::ACCESS_TOKEN_ISSUED, static function (RequestAccessTokenEvent $event) use (&$wasRequestAccessTokenEventDispatched, &$accessToken): void {
-            $wasRequestAccessTokenEventDispatched = true;
-            $accessToken = $event->getAccessToken();
-        });
+        $this->client->getContainer()->get(ConfigurableAccessTokenIssuedListener::class)
+            ->addListener(static function (RequestAccessTokenEvent $event) use (&$wasRequestAccessTokenEventDispatched, &$accessToken): void {
+                $wasRequestAccessTokenEventDispatched = true;
+                $accessToken = $event->getAccessToken();
+            });
 
-        $eventDispatcher->addListener(RequestEvent::REFRESH_TOKEN_ISSUED, static function (RequestRefreshTokenEvent $event) use (&$wasRequestRefreshTokenEventDispatched, &$refreshToken): void {
-            $wasRequestRefreshTokenEventDispatched = true;
-            $refreshToken = $event->getRefreshToken();
-        });
+        $this->client->getContainer()->get(ConfigurableRefreshTokenIssuedListener::class)
+            ->addListener(static function (RequestRefreshTokenEvent $event) use (&$wasRequestRefreshTokenEventDispatched, &$refreshToken): void {
+                $wasRequestRefreshTokenEventDispatched = true;
+                $refreshToken = $event->getRefreshToken();
+            });
 
         $this->client->request('POST', '/token', [
             'client_id' => $deviceCode->getClient()->getIdentifier(),
@@ -450,11 +460,10 @@ final class TokenEndpointTest extends AbstractAcceptanceTestCase
 
     public function testPasswordGrantDeniedForPublicClientWithRestrictedGrants(): void
     {
-        $eventDispatcher = $this->client->getContainer()->get('event_dispatcher');
-
-        $eventDispatcher->addListener(OAuth2Events::USER_RESOLVE, static function (UserResolveEvent $event): void {
-            $event->setUser(FixtureFactory::createUser());
-        });
+        $this->client->getContainer()->get(ConfigurableUserResolveListener::class)
+            ->addListener(static function (UserResolveEvent $event): void {
+                $event->setUser(FixtureFactory::createUser());
+            });
 
         $this->client->request('POST', '/token', [
             'client_id' => FixtureFactory::FIXTURE_PUBLIC_CLIENT_RESTRICTED_GRANTS,

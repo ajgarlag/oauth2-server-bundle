@@ -14,8 +14,8 @@ use League\Bundle\OAuth2ServerBundle\Model\AccessToken;
 use League\Bundle\OAuth2ServerBundle\Model\AuthorizationCode;
 use League\Bundle\OAuth2ServerBundle\Model\Client;
 use League\Bundle\OAuth2ServerBundle\Model\RefreshToken;
-use League\Bundle\OAuth2ServerBundle\OAuth2Events;
 use League\Bundle\OAuth2ServerBundle\Service\CredentialsRevokerInterface;
+use League\Bundle\OAuth2ServerBundle\Tests\Fixtures\EventListener\ConfigurableUserResolveListener;
 use League\Bundle\OAuth2ServerBundle\Tests\Fixtures\FixtureFactory;
 use League\Bundle\OAuth2ServerBundle\Tests\Fixtures\Manager\FakeAccessTokenManager;
 use League\Bundle\OAuth2ServerBundle\Tests\Fixtures\Manager\FakeAuthorizationCodeManager;
@@ -87,10 +87,11 @@ class CustomPersistenceManagerTest extends AbstractAcceptanceTestCase
         $this->clientManager->expects(self::atLeastOnce())->method('find')->with('foo')->willReturn(new Client('name', 'foo', $hashedSecret));
         $this->client->getContainer()->set('test.client_manager', $this->clientManager);
 
-        $eventDispatcher = $this->client->getContainer()->get('event_dispatcher');
-        $eventDispatcher->addListener(OAuth2Events::USER_RESOLVE, static function (UserResolveEvent $event): void {
-            $event->setUser(FixtureFactory::createUser());
-        });
+        $this->client->getContainer()->get(ConfigurableUserResolveListener::class)
+            ->addListener(static function (UserResolveEvent $event): void {
+                $event->setUser(FixtureFactory::createUser());
+            })
+        ;
 
         $this->client->request('POST', '/token', [
             'client_id' => 'foo',
