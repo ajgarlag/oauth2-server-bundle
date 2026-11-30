@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace League\Bundle\OAuth2ServerBundle\Tests\Acceptance;
 
 use League\Bundle\OAuth2ServerBundle\Event\AuthorizationServerMetadataEvent;
-use League\Bundle\OAuth2ServerBundle\OAuth2Events;
+use League\Bundle\OAuth2ServerBundle\Tests\Fixtures\EventListener\ConfigurableAuthorizationServerMetadataListener;
 use League\Bundle\OAuth2ServerBundle\Tests\Fixtures\FixtureFactory;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
 final class AuthorizationServerMetadataEndpointTest extends AbstractAcceptanceTestCase
 {
@@ -46,8 +45,7 @@ final class AuthorizationServerMetadataEndpointTest extends AbstractAcceptanceTe
 
     public function testAListenerCanChangeTheDocument(): void
     {
-        $this->client->getContainer()->get(EventDispatcherInterface::class)->addListener(
-            OAuth2Events::AUTHORIZATION_SERVER_METADATA,
+        $this->client->getContainer()->get(ConfigurableAuthorizationServerMetadataListener::class)->addListener(
             static function (AuthorizationServerMetadataEvent $event): void {
                 $event->setMetadata($event->getMetadata() + ['service_documentation' => 'https://example.com/docs']);
             },
