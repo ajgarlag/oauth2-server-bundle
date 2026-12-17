@@ -14,6 +14,13 @@ final class AuthorizationRequestResolveEventFactory
 
     public function __construct(ScopeConverterInterface $scopeConverter, ClientManagerInterface $clientManager, Security $security)
     {
+        trigger_deprecation(
+            'league/oauth2-server-bundle',
+            '2.2',
+            'Class "%s" is deprecated',
+            self::class
+        );
+
         $this->scopeConverter = $scopeConverter;
         $this->clientManager = $clientManager;
         $this->security = $security;

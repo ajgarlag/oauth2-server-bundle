@@ -232,12 +232,14 @@ return static function (ContainerConfigurator $container): void {
             ->args([
                 service(AuthorizationServer::class),
                 service(EventDispatcherInterface::class),
-                service(AuthorizationRequestResolveEventFactory::class),
+                null,
                 service(UserConverterInterface::class),
                 service(ClientManagerInterface::class),
                 service('league.oauth2_server.factory.psr_http'),
                 service('league.oauth2_server.factory.http_foundation'),
                 service('league.oauth2_server.factory.psr17'),
+                service(ScopeConverterInterface::class),
+                service(Security::class),
             ])
             ->tag('controller.service_arguments')
         ->alias(AuthorizationController::class, 'league.oauth2_server.controller.authorization')

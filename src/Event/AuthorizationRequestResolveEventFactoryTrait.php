@@ -31,6 +31,13 @@ trait AuthorizationRequestResolveEventFactoryTrait
 
     public function fromAuthorizationRequest(AuthorizationRequestInterface $authorizationRequest): AuthorizationRequestResolveEvent
     {
+        trigger_deprecation(
+            'league/oauth2-server-bundle',
+            '2.2',
+            'Trait "%s" is deprecated',
+            __TRAIT__
+        );
+
         $scopes = $this->scopeConverter->toDomainArray(array_values($authorizationRequest->getScopes()));
 
         $client = $this->clientManager->find($authorizationRequest->getClient()->getIdentifier());
