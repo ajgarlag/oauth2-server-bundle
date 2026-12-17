@@ -6,8 +6,11 @@
     failOnDeprecation="true"
     failOnNotice="true"
     failOnWarning="true"
+    failOnPhpunitDeprecation="false"
+    failOnPhpunitWarning="false"
     bootstrap="vendor/autoload.php"
     cacheDirectory=".phpunit.cache"
+    triggeringTestsLimit="5"
 >
     <php>
         <ini name="display_errors" value="1" />
@@ -40,6 +43,9 @@
             <method>Doctrine\Deprecations\Deprecation::trigger</method>
             <method>Doctrine\Deprecations\Deprecation::triggerIfCalledFromOutside</method>
         </deprecationTrigger>
+        <issueTriggerResolvers>
+            <issueTriggerResolver className="Symfony\Bridge\PhpUnit\DebugClassLoaderIssueTriggerResolver" />
+        </issueTriggerResolvers>
         <include>
             <directory>.</directory>
         </include>
