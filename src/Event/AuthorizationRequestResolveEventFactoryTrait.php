@@ -39,11 +39,6 @@ trait AuthorizationRequestResolveEventFactoryTrait
             throw new \RuntimeException(\sprintf('No client found for the given identifier \'%s\'.', $authorizationRequest->getClient()->getIdentifier()));
         }
 
-        $user = $this->security->getUser();
-        if (null === $user) {
-            throw new \RuntimeException('A logged in user is required to resolve the authorization request.');
-        }
-
-        return new AuthorizationRequestResolveEvent($authorizationRequest, $scopes, $client, $user);
+        return new AuthorizationRequestResolveEvent($authorizationRequest, $scopes, $client, $this->security->getUser());
     }
 }

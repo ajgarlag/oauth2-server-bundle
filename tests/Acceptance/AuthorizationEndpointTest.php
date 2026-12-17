@@ -622,4 +622,39 @@ final class AuthorizationEndpointTest extends AbstractAcceptanceTestCase
         $this->assertEquals('access_denied', $fragment['error']);
         $this->assertEquals('foobar', $fragment['state']);
     }
+
+    public function testAnonymousCodeRequest(): void
+    {
+        $mock = $this->createMock(\ArrayAccess::class);
+        $mock->expects($this->once())->method('offsetExists');
+        $mock->expects($this->never())->method('offsetUnset');
+
+        $this->client
+            ->getContainer()
+            ->get('event_dispatcher')
+            ->addListener(OAuth2Events::AUTHORIZATION_REQUEST_RESOLVE, static function (AuthorizationRequestResolveEvent $event) use ($mock): void {
+                $mock->offsetExists('foobar');
+            }, 257);
+
+        $this->client
+            ->getContainer()
+            ->get('event_dispatcher')
+            ->addListener(OAuth2Events::AUTHORIZATION_REQUEST_RESOLVE, static function (AuthorizationRequestResolveEvent $event) use ($mock): void {
+                $mock->offsetUnset('foobar');
+            });
+
+        $this->client->request(
+            'GET',
+            '/authorize',
+            [
+                'client_id' => FixtureFactory::FIXTURE_CLIENT_FIRST,
+                'response_type' => 'code',
+                'state' => 'foobar',
+            ]
+        );
+
+        $response = $this->client->getResponse();
+
+        $this->assertSame(401, $response->getStatusCode());
+    }
 }
