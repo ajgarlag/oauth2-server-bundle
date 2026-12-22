@@ -23,8 +23,8 @@ jobs:
 
             - name: "install composer dependencies"
               uses: "ramsey/composer-install@v4"
-              env:
-                COMPOSER_PREFER_STABLE: 1
+              with:
+                composer-options: "--prefer-stable"
 
             - name: "check coding standards"
               run: "vendor/bin/php-cs-fixer fix --dry-run --diff --ansi"

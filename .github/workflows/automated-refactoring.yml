@@ -28,9 +28,9 @@ jobs:
               uses: "ramsey/composer-install@v4"
               env:
                 SYMFONY_REQUIRE: "6.4.*"
-                COMPOSER_PREFER_STABLE: "1"
               with:
                 dependency-versions: "lowest"
+                composer-options: "--prefer-stable --no-blocking"
 
             - name: "check automated refactoring"
               run: "vendor/bin/rector --dry-run"

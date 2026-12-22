@@ -55,7 +55,7 @@ vendor/bin/simple-phpunit
 To run the automated refactoring, first install the lowest dependencies using the minimum required version of PHP:
 
 ```sh
-composer update --prefer-stable --prefer-lowest
+composer update --prefer-stable --prefer-lowest --no-blocking
 ```
 
 You can run the automated refactoring tool with this command:
